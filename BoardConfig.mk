@@ -131,7 +131,7 @@ TARGET_INIT_VENDOR_LIB := libinit_zircon
 TARGET_RECOVERY_DEVICE_MODULES := libinit_zircon
 
 # Recovery UI & Features
-TW_FRAMERATE := 120
+TW_FRAMERATE := 60
 TW_Y_OFFSET := 106
 TW_H_OFFSET := -106
 TW_THEME := portrait_hdpi
@@ -152,7 +152,7 @@ TW_SUPPORT_INPUT_AIDL_HAPTICS_FQNAME := "IVibrator/vibratorfeature"
 TW_CUSTOM_CPU_TEMP_PATH := "/sys/class/thermal/thermal_zone47/temp"
 TW_BATTERY_SYSFS_WAIT_SECONDS := 6
 TARGET_USE_CUSTOM_LUN_FILE_PATH := /config/usb_gadget/g1/functions/mass_storage.usb0/lun.%d/file
-TW_DEVICE_VERSION := Redmi_Note_13_Pro+ | NixzKyu
+TW_DEVICE_VERSION := Redmi_Note_13_Pro+ | by NixzKyu
 MAINTAINER := NixzKyu
 
 # SHRP (SkyHawk Recovery Project) flags
