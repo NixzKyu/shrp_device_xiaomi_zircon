@@ -1,3 +1,6 @@
+
+# !! PROJECT DISCONTINUED !!
+
 # SHRP Device Tree — Xiaomi Redmi Note 13 Pro+ 5G (`zircon` / `mt6886`)
 
 SkyHawk Recovery Project (SHRP) device tree for **Redmi Note 13 Pro+ 5G** (`zircon`, `23090RA98G`).
@@ -50,7 +53,7 @@ fastboot reboot recovery
 
 ## Bugs
 
-- No bugs identified bcs no tester yet
+- AAAKH, THE UI IS SOO HEAVY AND LAG
 
 ## Credits
 
