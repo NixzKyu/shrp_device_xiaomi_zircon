@@ -130,28 +130,16 @@ jobs:
           echo "----"
           ls -lh
 
-      - name: Upload Enforcing Image
+      - name: Upload Release Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SHRP-${{ inputs.build_tag }}-zircon-Enforcing
-          path: release_out/*Enforcing-vendor_boot.img
+          name: SHRP-${{ inputs.build_tag }}-zircon
+          path: |
+            release_out/*Enforcing-vendor_boot.img
+            release_out/*Permissive-vendor_boot.img
+            release_out/sha256sums.txt
           if-no-files-found: error
           compression-level: 0
-
-      - name: Upload Permissive Image
-        uses: actions/upload-artifact@v4
-        with:
-          name: SHRP-${{ inputs.build_tag }}-zircon-Permissive
-          path: release_out/*Permissive-vendor_boot.img
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: Upload SHA256
-        uses: actions/upload-artifact@v4
-        with:
-          name: SHRP-${{ inputs.build_tag }}-zircon-sha256
-          path: release_out/sha256sums.txt
-          if-no-files-found: error
 
       - name: Upload Failure Logs
         if: failure()
