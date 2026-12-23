@@ -64,6 +64,26 @@ jobs:
           repo sync -c --no-tags --no-clone-bundle -j4
           df -h
 
+      - name: Apply SHRP 12.1 source compatibility patch
+        run: |
+          cd ~/shrp
+          # SHRP 12.1 source may miss libfscrypttwrp dependency expected by fs_mgr
+          if grep -rl "libfscrypttwrp" system/core/fs_mgr >/tmp/fscrypt_hits.txt 2>/dev/null; then
+            echo "Patching libfscrypttwrp references:"
+            cat /tmp/fscrypt_hits.txt
+            if grep -rl 'name: "libfscrypt"' system/core bootable/recovery vendor >/tmp/fscrypt_def.txt 2>/dev/null; then
+              echo "Found libfscrypt definition, replacing with libfscrypt..."
+              sed -i 's/"libfscrypttwrp"/"libfscrypt"/g; s/\blibfscrypttwrp\b/libfscrypt/g' $(cat /tmp/fscrypt_hits.txt)
+            else
+              echo "No libfscrypt definition found, removing libfscrypttwrp dependency lines..."
+              sed -i '/libfscrypttwrp/d' $(cat /tmp/fscrypt_hits.txt)
+            fi
+            echo "--- after patch ---"
+            grep -n "fscrypt" $(cat /tmp/fscrypt_hits.txt) || true
+          else
+            echo "No libfscrypttwrp reference found in system/core/fs_mgr"
+          fi
+
       - name: Install Device Tree into SHRP Source
         run: |
           mkdir -p ~/shrp/device/xiaomi
