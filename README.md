@@ -48,6 +48,10 @@ fastboot flash vendor_boot_b vendor_boot.img
 fastboot reboot recovery
 ```
 
+## Bugs
+
+- No bugs identified bcs no tester yet
+
 ## Credits
 
 - **NixzKyu** — SHRP device tree port/maintainer.
