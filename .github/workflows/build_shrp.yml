@@ -67,22 +67,10 @@ jobs:
       - name: Apply SHRP 12.1 source compatibility patch
         run: |
           cd ~/shrp
-          # SHRP 12.1 source may miss libfscrypttwrp dependency expected by fs_mgr
-          if grep -rl "libfscrypttwrp" system/core/fs_mgr >/tmp/fscrypt_hits.txt 2>/dev/null; then
-            echo "Patching libfscrypttwrp references:"
-            cat /tmp/fscrypt_hits.txt
-            if grep -rl 'name: "libfscrypt"' system/core bootable/recovery vendor >/tmp/fscrypt_def.txt 2>/dev/null; then
-              echo "Found libfscrypt definition, replacing with libfscrypt..."
-              sed -i 's/"libfscrypttwrp"/"libfscrypt"/g; s/\blibfscrypttwrp\b/libfscrypt/g' $(cat /tmp/fscrypt_hits.txt)
-            else
-              echo "No libfscrypt definition found, removing libfscrypttwrp dependency lines..."
-              sed -i '/libfscrypttwrp/d' $(cat /tmp/fscrypt_hits.txt)
-            fi
-            echo "--- after patch ---"
-            grep -n "fscrypt" $(cat /tmp/fscrypt_hits.txt) || true
-          else
-            echo "No libfscrypttwrp reference found in system/core/fs_mgr"
-          fi
+          rm -rf system/extras
+          git clone --depth=1 -b android-12.1 https://github.com/TeamWin/android_system_extras system/extras
+          sed -i 's/"libfscrypttwrp"/"libfscrypt"/g' system/core/fs_mgr/Android.bp
+          grep -n 'libfscrypt' system/core/fs_mgr/Android.bp
 
       - name: Install Device Tree into SHRP Source
         run: |
