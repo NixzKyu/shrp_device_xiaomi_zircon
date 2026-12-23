@@ -1,0 +1,163 @@
+name: Build SHRP (zircon)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_tag:
+        description: "Release tag/label"
+        required: false
+        default: "SHRP-12.1"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - name: Free Runner Disk Space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: Setup Swap Space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 12
+
+      - name: Check Disk & RAM
+        run: |
+          df -h
+          free -h
+
+      - name: Checkout Device Tree
+        uses: actions/checkout@v4
+        with:
+          path: device_tree
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aria2 bc bison build-essential ccache curl flex \
+            g++-multilib gcc-multilib git git-lfs gnupg gperf lib32ncurses5-dev \
+            lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 \
+            libncurses5-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync \
+            schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
+          sudo mkdir -p /usr/local/bin
+          sudo curl -fsSL -o /usr/local/bin/repo https://storage.googleapis.com/git-repo-downloads/repo
+          sudo chmod a+x /usr/local/bin/repo
+          git config --global user.name "NixzKyu-BuildBot"
+          git config --global user.email "bot@nixzkyu.local"
+
+      - name: Sync SHRP Sources
+        run: |
+          mkdir -p ~/shrp && cd ~/shrp
+          repo init --depth=1 -u https://github.com/SHRP/manifest.git -b shrp-12.1
+          repo sync -c --no-tags --no-clone-bundle -j4
+          df -h
+
+      - name: Install Device Tree into SHRP Source
+        run: |
+          mkdir -p ~/shrp/device/xiaomi
+          rm -rf ~/shrp/device/xiaomi/zircon
+          cp -a "$GITHUB_WORKSPACE/device_tree" ~/shrp/device/xiaomi/zircon
+          rm -rf ~/shrp/device/xiaomi/zircon/.git ~/shrp/device/xiaomi/zircon/.github
+          ls -la ~/shrp/device/xiaomi/zircon
+
+      - name: Compile SHRP vendor_boot.img
+        shell: bash
+        run: |
+          cd ~/shrp
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL="C"
+          set +e
+          source build/envsetup.sh
+          lunch twrp_zircon-eng
+          lunch_rc=$?
+          echo "lunch rc=$lunch_rc"
+          if [ "$lunch_rc" -ne 0 ]; then
+            echo "ERROR: lunch twrp_zircon-eng failed!"
+            exit "$lunch_rc"
+          fi
+          set -o pipefail
+          mka vendorbootimage -j$(nproc --all) 2>&1 | tee "$GITHUB_WORKSPACE/compile_output.log"
+          mka_rc=$?
+          echo "mka rc=$mka_rc"
+          ls -lh out/target/product/zircon/ || true
+          exit "$mka_rc"
+
+      - name: Verify & Create Enforcing/Permissive Variants
+        id: variants
+        run: |
+          set -euo pipefail
+          IMG="$HOME/shrp/out/target/product/zircon/vendor_boot.img"
+          test -f "$IMG"
+          python3 - <<'PY'
+          import hashlib, os, struct
+          p = os.path.expanduser("~/shrp/out/target/product/zircon/vendor_boot.img")
+          d = open(p, "rb").read()
+          assert d[:8] == b"VNDRBOOT", f"Bad magic: {d[:8]!r}"
+          assert len(d) <= 67108864, f"Too large: {len(d)} > 67108864"
+          hdr_ver, page_sz, k_a, r_a, vram_sz = struct.unpack_from("<IIIII", d, 8)
+          hdr_sz, dtb_sz, dtb_a = struct.unpack_from("<IIQ", d, 28 + 2048 + 4 + 16)
+          print(f"OK: magic=VNDRBOOT size={len(d)} hdr_ver={hdr_ver} page_sz={page_sz} vram_sz={vram_sz} dtb_sz={dtb_sz} sha256={hashlib.sha256(d).hexdigest()}")
+          PY
+
+          mkdir -p "$GITHUB_WORKSPACE/release_out"
+          TAG="${{ inputs.build_tag }}"
+          ENF_NAME="SHRP-${TAG}-Unofficial-zircon-Enforcing-vendor_boot.img"
+          PERM_NAME="SHRP-${TAG}-Unofficial-zircon-Permissive-vendor_boot.img"
+
+          python3 "$GITHUB_WORKSPACE/device_tree/scripts/make_variant_vb.py" \
+            "$IMG" \
+            "$GITHUB_WORKSPACE/release_out/$ENF_NAME" \
+            "$GITHUB_WORKSPACE/release_out/$PERM_NAME" \
+            "bootopt=64S3,32N2,64N2" \
+            "bootopt=64S3,32N2,64N2 androidboot.selinux=permissive"
+
+          cd "$GITHUB_WORKSPACE/release_out"
+          sha256sum *.img > sha256sums.txt
+          echo "----"
+          cat sha256sums.txt
+          echo "----"
+          ls -lh
+
+      - name: Upload Enforcing Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHRP-${{ inputs.build_tag }}-zircon-Enforcing
+          path: release_out/*Enforcing-vendor_boot.img
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload Permissive Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHRP-${{ inputs.build_tag }}-zircon-Permissive
+          path: release_out/*Permissive-vendor_boot.img
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload SHA256
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHRP-${{ inputs.build_tag }}-zircon-sha256
+          path: release_out/sha256sums.txt
+          if-no-files-found: error
+
+      - name: Upload Failure Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHRP-zircon-failure-logs
+          path: |
+            compile_output.log
+          if-no-files-found: ignore
